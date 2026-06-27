@@ -1,98 +1,118 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function App() {
+  const [mood, setMood] = useState('');
+  const [movies, setMovies] = useState('');
+  const [loading, setLoading] = useState(false);
+  
+  const API_KEY = 'AIzaSyCICBlF8dW2n0C9LpE5n3K7s2_YtWL6jIg';
 
-export default function HomeScreen() {
+  const surpriseMoods = [
+    "A chaotic comedy about a very wealthy family",
+    "A 90s nostalgic feel-good movie",
+    "A mind-bending sci-fi with a happy ending",
+    "A cozy mystery set in a big mansion",
+    "An underdog sports story that's actually funny"
+  ];
+
+const findMovies = async (forcedMood?: string) => {
+    const finalMood = forcedMood || mood;
+    if (!finalMood) return;
+
+    setLoading(true);
+    setMovies('');
+    Keyboard.dismiss();
+
+    try {
+      // 1. We MUST use 'POST' to send the mood data to Google
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`, {
+        method: 'POST', 
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `You are a movie expert. Based on this mood: "${finalMood}", suggest exactly 3 movies. Format: 1. Title (Year) - Pitch.`
+            }]
+          }]
+        })
+      });
+
+      const data = await response.json();
+      
+      if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
+        setMovies(data.candidates[0].content.parts[0].text.trim());
+      } else {
+        // This helps us see if the API itself returned an error (like a bad key)
+        console.log("API Response Error:", JSON.stringify(data));
+        setMovies("AI is busy! Try one more time.");
+      }
+    } catch (error) {
+      // This is the error you saw on your phone!
+      console.log("Network/Syntax Error:", error);
+      setMovies("Connection error. Check your code or internet!");
+    }
+    setLoading(false);
+  };
+
+  const handleSurprise = () => {
+    const randomMood = surpriseMoods[Math.floor(Math.random() * surpriseMoods.length)];
+    setMood(randomMood);
+    findMovies(randomMood);
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View style={styles.container}>
+      <Text style={styles.title}>🍿 Matchmaker <Text style={{color: '#E50914'}}>Pro</Text></Text>
+      
+      <TextInput
+        style={styles.input}
+        placeholder="How are we feeling tonight?"
+        placeholderTextColor="#888"
+        value={mood}
+        onChangeText={setMood}
+        multiline
+      />
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      <View style={styles.buttonRow}>
+        <TouchableOpacity style={styles.button} onPress={() => findMovies()}>
+          <Text style={styles.buttonText}>Find ✨</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={[styles.button, styles.surpriseButton]} onPress={handleSurprise}>
+          <Text style={styles.buttonText}>🎲</Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity style={[styles.button, styles.resetButton]} onPress={() => {setMood(''); setMovies('');}}>
+          <Text style={styles.buttonText}>🗑️</Text>
+        </TouchableOpacity>
+      </View>
+
+      {loading && <ActivityIndicator size="large" color="#E50914" style={{ marginTop: 20 }} />}
+
+      {movies ? (
+        <ScrollView style={styles.resultScroll}>
+          <View style={styles.resultBox}>
+            <Text style={styles.resultText}>{movies}</Text>
+          </View>
+        </ScrollView>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  container: { flex: 1, backgroundColor: '#121212', alignItems: 'center', paddingTop: 80, paddingHorizontal: 20 },
+  title: { fontSize: 28, fontWeight: 'bold', marginBottom: 25, color: '#fff' },
+  input: { width: '100%', backgroundColor: '#1E1E1E', padding: 18, borderRadius: 15, borderWidth: 1, borderColor: '#333', minHeight: 120, fontSize: 16, color: '#fff', textAlignVertical: 'top' },
+  buttonRow: { flexDirection: 'row', marginTop: 20, gap: 10 },
+  button: { backgroundColor: '#E50914', padding: 15, borderRadius: 15, flex: 3, alignItems: 'center', justifyContent: 'center' },
+  surpriseButton: { backgroundColor: '#DAA520', flex: 1 },
+  resetButton: { backgroundColor: '#333', flex: 1 },
+  buttonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
+  resultScroll: { width: '100%', marginTop: 25 },
+  resultBox: { padding: 22, backgroundColor: '#1E1E1E', borderRadius: 15, borderWidth: 1, borderColor: '#333', marginBottom: 50 },
+  resultText: { fontSize: 16, lineHeight: 26, color: '#ddd' }
 });
